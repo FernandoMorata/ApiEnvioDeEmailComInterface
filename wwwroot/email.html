@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Enviar E-mail — Formulário</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{background:#f5f7fb;padding:24px;color:#0f172a}
+    .card{max-width:900px;margin:0 auto;background:#fff;border-radius:12px;box-shadow:0 6px 20px rgba(15,23,42,0.06);padding:20px}
+    h1{font-size:20px;margin:0 0 8px}
+    label{display:block;font-size:13px;margin:12px 0 6px}
+    input[type=text], input[type=email], textarea{width:100%;padding:10px;border:1px solid #e6eef8;border-radius:8px;font-size:14px}
+    .recipients{display:flex;gap:8px;flex-wrap:wrap;padding:6px;border:1px dashed #dbeafe;border-radius:8px;min-height:48px;align-items:center}
+    .chip{background:#e6f0ff;border-radius:999px;padding:6px 10px;font-size:13px;color:#0b3668;display:inline-flex;align-items:center;gap:8px}
+    .chip button{background:transparent;border:0;cursor:pointer;font-weight:700;color:#0b3668}
+    .small{font-size:13px;color:#475569}
+    .row{display:flex;gap:12px}
+    .row > *{flex:1}
+    .actions{display:flex;gap:12px;align-items:center;margin-top:16px}
+    button.primary{background:#0b69ff;color:#fff;padding:10px 14px;border:0;border-radius:10px;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid #cbd5e1;padding:8px 12px;border-radius:10px;cursor:pointer}
+    .pre{background:#0b69ff;color:#fff;padding:6px 10px;border-radius:8px}
+    .hint{color:#64748b;font-size:13px}
+    .attachments-list{margin-top:8px}
+    .attachment-item{font-size:13px;color:#0f172a;padding:6px 8px;border-radius:8px;background:#f1f5f9;margin:6px 0}
+    .message{margin-top:12px;padding:10px;border-radius:8px}
+    .message.success{background:#ecfdf5;color:#065f46}
+    .message.error{background:#fff1f2;color:#9f1239}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Enviar E-mail</h1>
+    <label for="recipient-input">Destinatários</label>
+    <div class="recipients" id="recipients" tabindex="0" onclick="focusRecipientInput()">
+      <input id="recipient-input" placeholder="Digite um email e pressione Enter ou vírgula" style="border:0;outline:0;flex:1;min-width:200px" />
+    </div>
+    <div class="hint">Pressione Enter ou , para adicionar. Você também pode colar vários e-mails separados por vírgula.</div>
+
+    <label for="subject">Assunto</label>
+    <input id="subject" type="text" placeholder="Assunto do e-mail" />
+
+    <label for="body">Corpo do e-mail</label>
+    <textarea id="body" rows="8" placeholder="Escreva aqui o corpo do e-mail (HTML simples é aceito)"></textarea>
+
+    <label for="attachments">Anexos</label>
+    <input id="attachments" type="file" multiple />
+    <div class="attachments-list" id="attachments-list"></div>
+
+    <div class="actions">
+      <button class="primary" id="sendBtn">Enviar</button>
+      <button class="ghost" id="clearBtn" type="button">Limpar</button>
+      <div style="margin-left:auto" id="status"></div>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const recipientsEl = document.getElementById('recipients');
+    const recipientInput = document.getElementById('recipient-input');
+    const attachmentsEl = document.getElementById('attachments');
+    const attachmentsList = document.getElementById('attachments-list');
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const subjectEl = document.getElementById('subject');
+    const bodyEl = document.getElementById('body');
+    const resultEl = document.getElementById('result');
+
+    let recipients = [];
+
+    function focusRecipientInput(){ recipientInput.focus(); }
+    function createChip(email){
+      const el = document.createElement('span');
+      el.className = 'chip';
+      el.textContent = email;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = '×'; btn.title = 'Remover';
+      btn.onclick = () => { recipients = recipients.filter(r=>r!==email); el.remove(); };
+      el.appendChild(btn);
+      recipientsEl.insertBefore(el, recipientInput);
+    }
+
+    function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); }
+    function addRecipientsFromString(s){
+      const parts = s.split(/[,;\n\s]+/).map(p=>p.trim()).filter(Boolean);
+      parts.forEach(p => { if(isValidEmail(p) && !recipients.includes(p)){ recipients.push(p); createChip(p); } });
+    }
+
+    recipientInput.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' || e.key === ','){ e.preventDefault(); if(recipientInput.value) addRecipientsFromString(recipientInput.value); recipientInput.value=''; }
+      else if(e.key==='Backspace' && recipientInput.value===''){ const last=recipients.pop(); if(last){ const chips=recipientsEl.querySelectorAll('.chip'); if(chips.length) chips[chips.length-1].remove(); } }
+    });
+
+    recipientInput.addEventListener('paste', (e)=>{
+      const text=(e.clipboardData||window.clipboardData).getData('text'); if(text.includes(',')){ e.preventDefault(); addRecipientsFromString(text); }
+    });
+
+    attachmentsEl.addEventListener('change', ()=>{
+      attachmentsList.innerHTML=''; Array.from(attachmentsEl.files).forEach(f=>{
+        const d=document.createElement('div'); d.className='attachment-item'; d.textContent=`${f.name} — ${Math.round(f.size/1024)} KB`; attachmentsList.appendChild(d);
+      });
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      recipients=[]; recipientsEl.querySelectorAll('.chip').forEach(c=>c.remove());
+      recipientInput.value=''; subjectEl.value=''; bodyEl.value=''; attachmentsEl.value=''; attachmentsList.innerHTML=''; resultEl.innerHTML='';
+    });
+
+    sendBtn.addEventListener('click', async ()=>{
+      resultEl.innerHTML=''; if(recipients.length===0){ showResult('Adicione pelo menos um destinatário.','error'); return; }
+      const subject = subjectEl.value.trim();
+      const body = bodyEl.value.trim();
+
+      const form = new FormData();
+      // concatena emails em uma única string separada por vírgula
+      form.append('To', recipients.join(','));
+      form.append('Subject', subject);
+      form.append('Body', body);
+      Array.from(attachmentsEl.files).forEach(f=>form.append('Attachments', f));
+
+      try{
+        sendBtn.disabled=true; sendBtn.textContent='Enviando...';
+        const res = await fetch('/api/v1/Email/send', { method:'POST', body:form });
+        const data = await res.json();
+        if(res.ok) showResult(data.message,'success');
+        else showResult(data.message||JSON.stringify(data),'error');
+      }catch(err){ showResult('Erro de rede ou servidor: '+err.message,'error'); }
+      finally{ sendBtn.disabled=false; sendBtn.textContent='Enviar'; }
+    });
+
+    function showResult(msg,type){ resultEl.innerHTML=''; const d=document.createElement('div'); d.className='message '+(type==='success'?'success':'error'); d.textContent=msg; resultEl.appendChild(d); }
+    focusRecipientInput();
+  </script>
+</body>
+</html>
